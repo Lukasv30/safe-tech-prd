@@ -134,6 +134,8 @@ r = await rest('equipamento?select=id', { token: tk.cidadao });
 check('cidadao', 'GET equipamento logado lista', r.status === 200 && r.json.length >= 7, `${r.status} / ${Array.isArray(r.json) ? r.json.length + ' equipamentos' : msg(r)}`);
 r = await write('PATCH', `praca?id=eq.${PRACA_DERBY}`, { descricao: '[E2E] hack' }, tk.cidadao);
 check('cidadao', 'RLS: PATCH praca ignorado (0 linhas)', (r.status === 200 && r.json.length === 0) || r.status === 401 || r.status === 403, `${r.status} / ${Array.isArray(r.json) ? r.json.length + ' linhas' : msg(r)}`);
+// Uma avaliação por usuário/praça (índice único do CP3): remove avaliação anterior do cidadão demo, se houver
+await write('DELETE', `avaliacao_praca?praca_id=eq.${PRACA_DERBY}&usuario_id=eq.${meuId}`, undefined, tk.cidadao);
 r = await write('POST', 'avaliacao_praca', { praca_id: PRACA_DERBY, usuario_id: meuId, nota: 4, comentario: '[E2E] avaliação' }, tk.cidadao);
 const avaliacaoId = Array.isArray(r.json) ? r.json[0]?.id : undefined;
 check('cidadao', 'POST avaliacao_praca como eu mesmo', r.status === 201 && avaliacaoId, `${r.status} / ${avaliacaoId ?? msg(r)}`);
