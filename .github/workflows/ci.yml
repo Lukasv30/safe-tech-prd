@@ -46,12 +46,12 @@ jobs:
       - name: Healthcheck
         run: bash database/scripts/healthcheck.sh
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
       - name: E2E
         shell: bash   # com "shell: bash" o Actions usa -eo pipefail, então o tee não esconde falha do e2e
         run: node database/scripts/e2e.mjs --md | tee -a "$GITHUB_STEP_SUMMARY"
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          DEVICE_SECRET: ${{ secrets.DEVICE_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          DEVICE_SECRET: ${{ secrets.DEVICE_SECRET || vars.DEVICE_SECRET }}
