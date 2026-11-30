@@ -1,0 +1,200 @@
+
+.occurrences-page {
+  max-width: 1280px;
+}
+
+.occurrences-overview {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 23px 26px;
+  margin-bottom: 24px;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(20, 40, 80, 0.035);
+}
+
+.overview-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: #edf3ff;
+  color: #155eef;
+  font-size: 26px;
+}
+
+.overview-information {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.overview-information span {
+  color: #718096;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.overview-information strong {
+  color: #172b4d;
+  font-size: 27px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.overview-information small {
+  color: #8995a7;
+  font-size: 12px;
+}
+
+.overview-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  color: #155eef;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.overview-action:hover {
+  color: #0d4fd3;
+}
+
+.overview-action span {
+  font-size: 19px;
+}
+
+.occurrences-card {
+  overflow: hidden;
+}
+
+.occurrences-table {
+  min-width: 850px;
+}
+
+.occurrence-protocol {
+  color: #155eef;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.occurrence-date {
+  color: #718096;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.severity-badge,
+.occurrence-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-transform: capitalize;
+}
+
+.severity-critical {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.severity-high {
+  background: #fff0e6;
+  color: #c4320a;
+}
+
+.severity-medium {
+  background: #fff7db;
+  color: #946200;
+}
+
+.severity-low {
+  background: #e8f5e9;
+  color: #26733b;
+}
+
+.status-completed {
+  background: #e7f6ec;
+  color: #21834a;
+}
+
+.status-progress {
+  background: #eaf2ff;
+  color: #155eef;
+}
+
+.status-pending {
+  background: #fff4df;
+  color: #9a6700;
+}
+
+.status-cancelled {
+  background: #f1f2f4;
+  color: #667085;
+}
+
+.occurrences-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 55px 24px;
+  text-align: center;
+}
+
+.empty-icon {
+  width: 62px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  background: #edf3ff;
+  color: #155eef;
+  font-size: 29px;
+}
+
+.occurrences-empty h3 {
+  margin: 0 0 9px;
+  color: #172b4d;
+  font-size: 18px;
+}
+
+.occurrences-empty p {
+  max-width: 390px;
+  margin: 0 0 22px;
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 650px) {
+  .occurrences-overview {
+    flex-wrap: wrap;
+    padding: 19px;
+  }
+
+  .overview-action {
+    width: 100%;
+    margin: 10px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid #edf0f5;
+  }
+
+  .occurrences-empty {
+    padding: 40px 18px;
+  }
+}
