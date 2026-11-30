@@ -291,6 +291,16 @@ if (naoExiste(r)) {
 }
 
 // -----------------------------------------------------------------------------
+// 9. Limpeza: nenhuma política permite apagar ocorrências pela API, então o gestor cancela a que o teste
+//    deixou em aberto (a do cidadão já terminou RESOLVIDA). Assim os contadores de "abertas" não crescem
+//    a cada execução. Para apagar de vez: database/scripts/limpar_e2e.sql no SQL Editor.
+// -----------------------------------------------------------------------------
+if (ocAnon?.id) {
+  r = await rpc('atualizar_status_ocorrencia', { p_ocorrencia_id: ocAnon.id, p_status: 'CANCELADA', p_observacao: 'Registro de teste automatizado (E2E) cancelado' }, tk.gestor);
+  check('limpeza', 'ocorrência anônima do teste cancelada pelo gestor', r.status === 200 && r.json?.[0]?.status === 'CANCELADA', `${r.status} / ${r.json?.[0]?.status ?? msg(r)}`);
+}
+
+// -----------------------------------------------------------------------------
 // Resumo
 // -----------------------------------------------------------------------------
 const total = results.length;

@@ -11,6 +11,8 @@ tempo real.
 > A AV2 transforma o protótipo validado na AV1 em uma aplicação real e funcional, com código-fonte estruturado,
 > banco de dados e integrações, resolvendo um desafio do Banco de Oportunidades da Prefeitura do Recife.
 >
+> **Aplicação publicada:** https://safe-tech-prd.vercel.app (deploy automático a cada merge na `main`).
+>
 > Protótipo da AV1 (Figma Make): https://www.figma.com/make/ILamNGNr7s2SHJDX4IiLkn/SafeTech-%E2%80%94-Seguran%C3%A7a-em-Pra%C3%A7as-P%C3%BAblicas
 
 ## Equipe
@@ -57,7 +59,9 @@ safe-tech-prd/
 ├── .env.example                     # Modelo das variáveis do healthcheck (SUPABASE_URL, SUPABASE_ANON_KEY)
 ├── .gitignore
 ├── .github/
-│   └── workflows/ci.yml             # CI: build + lint do front, healthcheck + e2e da API em todo PR
+│   └── workflows/
+│       ├── ci.yml                   # CI: build + lint do front, healthcheck + e2e da API em todo PR
+│       └── keepalive.yml            # Healthcheck a cada 3 dias para o Supabase gratuito não pausar
 ├── docs/
 │   ├── api/                         # Contrato da API (endpoints.md) e coleção de testes (safetech.http)
 │   ├── arquitetura/                 # Template de Documentação (Arquitetura da Solução) — checkpoints 2 e 3
@@ -174,7 +178,7 @@ Para conferir a conexão (lista praças, resumo e consulta um protocolo via RPC)
 ```bash
 cp .env.example .env            # preencha SUPABASE_URL e SUPABASE_ANON_KEY
 bash database/scripts/healthcheck.sh      # conexão básica
-node database/scripts/e2e.mjs             # bateria completa (65 do CP2 + 20 do CP3); evidências em docs/checkpoint-*/evidencias/e2e-api.md
+node database/scripts/e2e.mjs             # bateria completa (65 do CP2 + 21 do CP3); evidências em docs/checkpoint-*/evidencias/e2e-api.md
 ```
 
 As regras de negócio (RPCs) e a Edge Function de eventos de equipamentos são descritas em

@@ -87,7 +87,7 @@ consulta (`security_invoker`), índice único de avaliação por usuário/praça
 - [ ] Alerta criado pela Edge Function ou pelo botão de pânico **aparece na tela de alertas sem recarregar**.
 - [ ] Gestor: dashboard com indicadores, gráfico por dia e ranking de praças.
 - [ ] Cidadão **não** acessa `/painel`, `/alertas`, `/dashboard` (mensagem de perfil sem acesso) e não lê alertas pela API.
-- [ ] `node database/scripts/e2e.mjs` verde (≈85 testes) e CI verde no último PR.
+- [ ] `node database/scripts/e2e.mjs` verde (86 testes) e CI verde no último PR.
 - [ ] `docs/api/endpoints.md`, `docs/arquitetura/arquitetura.md`, `docs/prototipo/README.md` (aderência) e README atualizados; manual do usuário publicado.
 - [ ] Tudo em `main` via PR revisado, tag `checkpoint-3`.
 

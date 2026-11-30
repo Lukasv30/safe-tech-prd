@@ -489,7 +489,7 @@ git push
   `09_rpc_cp3.sql` ainda não foi aplicado, aparecem como pulados em vez de falhar.
 
 ```bash
-node database/scripts/e2e.mjs --md > e2e.txt; tail -3 e2e.txt     # esperado: 85/85 OK com 09 e 10 aplicados
+node database/scripts/e2e.mjs --md > e2e.txt; tail -3 e2e.txt     # esperado: 86/86 OK com 09 e 10 aplicados
 ```
 
 Atualize `docs/checkpoint-2/evidencias/e2e-api.md` → copie para `docs/checkpoint-3/evidencias/e2e-api.md`

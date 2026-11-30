@@ -1,0 +1,21 @@
+name: Keep-alive Supabase
+
+# Projetos gratuitos do Supabase pausam após ~7 dias sem requisições (aconteceu em 25/11/2026).
+# Este workflow faz só leituras (healthcheck) a cada 3 dias para manter o projeto ativo até a AV2.
+# Não cria dados. Pode ser disparado à mão em Actions > Keep-alive Supabase > Run workflow.
+
+on:
+  schedule:
+    - cron: '0 12 */3 * *'   # 09h de Recife, a cada 3 dias
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Healthcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash database/scripts/healthcheck.sh
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
