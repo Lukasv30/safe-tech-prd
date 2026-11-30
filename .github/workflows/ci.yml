@@ -29,9 +29,6 @@ jobs:
           VITE_SUPABASE_ANON_KEY: exemplo
       - name: Lint
         run: npm run lint
-        # TEMPORÁRIO: main ainda tem 4 "catch (err: any)" em páginas que o Santhiago substitui no CP3.
-        # Depois do merge dessas páginas (CP3-03/04), apagar a linha abaixo para o lint bloquear o PR.
-        continue-on-error: true
 
   api:
     name: API (healthcheck + e2e contra o Supabase)
