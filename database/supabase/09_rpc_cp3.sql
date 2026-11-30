@@ -1,12 +1,12 @@
-﻿-- =============================================================================
--- 09_rpc_cp3.sql : fun├º├Áes de neg├│cio do Checkpoint 3 (MVP)
--- Expostas como RPC em POST /rest/v1/rpc/<nome>. SECURITY DEFINER + valida├º├úo por auth.uid()/perfil.
+-- =============================================================================
+-- 09_rpc_cp3.sql : funções de negócio do Checkpoint 3 (MVP)
+-- Expostas como RPC em POST /rest/v1/rpc/<nome>. SECURITY DEFINER + validação por auth.uid()/perfil.
 -- =============================================================================
 SET search_path TO safetech, public;
-    
+
 -- -----------------------------------------------------------------------------
--- detalhe_praca : tudo que a tela "Detalhe da pra├ºa" precisa em uma chamada (p├║blica).
--- Nunca exp├Áe autor de ocorr├¬ncia (anonimato) nem dados pessoais al├®m do primeiro nome do avaliador.
+-- detalhe_praca : tudo que a tela "Detalhe da praça" precisa em uma chamada (pública).
+-- Nunca expõe autor de ocorrência (anonimato) nem dados pessoais além do primeiro nome do avaliador.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION safetech.detalhe_praca(p_praca_id UUID)
 RETURNS JSONB
@@ -41,8 +41,8 @@ AS $$
 $$;
 
 -- -----------------------------------------------------------------------------
--- avaliar_praca : cidad├úo logado d├í nota 1..5 ├á pra├ºa. Uma avalia├º├úo por usu├írio/pra├ºa:
--- se j├í existir, atualiza. Retorna a avalia├º├úo gravada.
+-- avaliar_praca : cidadão logado dá nota 1..5 à praça. Uma avaliação por usuário/praça:
+-- se já existir, atualiza. Retorna a avaliação gravada.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION safetech.avaliar_praca(
     p_praca_id   UUID,
@@ -59,7 +59,7 @@ DECLARE
     v_id      UUID;
 BEGIN
     IF v_usuario IS NULL THEN
-        RAISE EXCEPTION '├ë necess├írio estar autenticado para avaliar uma pra├ºa' USING ERRCODE = '42501';
+        RAISE EXCEPTION 'É necessário estar autenticado para avaliar uma praça' USING ERRCODE = '42501';
     END IF;
     IF p_nota IS NULL OR p_nota NOT BETWEEN 1 AND 5 THEN
         RAISE EXCEPTION 'A nota deve ser um inteiro de 1 a 5' USING ERRCODE = '22023';
@@ -82,8 +82,8 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
--- registrar_anexo : vincula um arquivo j├í enviado ao Storage (bucket anexos) a uma ocorr├¬ncia.
--- S├│ o autor da ocorr├¬ncia ou a equipe podem anexar.
+-- registrar_anexo : vincula um arquivo já enviado ao Storage (bucket anexos) a uma ocorrência.
+-- Só o autor da ocorrência ou a equipe podem anexar.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION safetech.registrar_anexo(
     p_ocorrencia_id UUID,
@@ -103,15 +103,15 @@ DECLARE
     v_id      UUID;
 BEGIN
     IF v_usuario IS NULL THEN
-        RAISE EXCEPTION '├ë necess├írio estar autenticado para anexar arquivos' USING ERRCODE = '42501';
+        RAISE EXCEPTION 'É necessário estar autenticado para anexar arquivos' USING ERRCODE = '42501';
     END IF;
 
     SELECT autor_id INTO v_autor FROM ocorrencia WHERE id = p_ocorrencia_id;
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Ocorr├¬ncia % n├úo encontrada', p_ocorrencia_id USING ERRCODE = 'P0002';
+        RAISE EXCEPTION 'Ocorrência % não encontrada', p_ocorrencia_id USING ERRCODE = 'P0002';
     END IF;
     IF v_autor IS DISTINCT FROM v_usuario AND NOT eh_equipe() THEN
-        RAISE EXCEPTION 'Apenas o autor da ocorr├¬ncia ou a equipe podem anexar arquivos' USING ERRCODE = '42501';
+        RAISE EXCEPTION 'Apenas o autor da ocorrência ou a equipe podem anexar arquivos' USING ERRCODE = '42501';
     END IF;
 
     INSERT INTO anexo_ocorrencia (ocorrencia_id, tipo, url, nome_arquivo, tamanho_bytes, enviado_por)
@@ -123,7 +123,7 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
--- dashboard_resumo : indicadores do gestor em uma chamada (totais, s├®ries e rankings).
+-- dashboard_resumo : indicadores do gestor em uma chamada (totais, séries e rankings).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION safetech.dashboard_resumo(p_dias INTEGER DEFAULT 30)
 RETURNS JSONB
@@ -180,7 +180,7 @@ END;
 $$;
 
 -- -----------------------------------------------------------------------------
--- Permiss├Áes
+-- Permissões
 -- -----------------------------------------------------------------------------
 GRANT EXECUTE ON FUNCTION safetech.detalhe_praca(UUID)                                  TO anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION safetech.avaliar_praca(UUID, SMALLINT, TEXT)                 TO authenticated, service_role;
