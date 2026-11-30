@@ -1,15 +1,14 @@
 
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { listarPracas, type PracaResumo } from '../api/pracas';
-import { sair } from '../api/auth';
+import { Topbar } from '../components/Topbar';
 
 export function Pracas() {
   const [pracas, setPracas] = useState<PracaResumo[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
 
-  const navigate = useNavigate();
 
   useEffect(() => {
     let ativo = true;
@@ -46,22 +45,6 @@ export function Pracas() {
     };
   }, []);
 
-  async function logout() {
-    try {
-      const { error } = await sair();
-
-      if (error) throw error;
-
-      navigate('/login');
-    } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível sair da conta.'
-      );
-    }
-  }
-
   const totalOcorrencias = pracas.reduce(
     (total, praca) => total + (praca.ocorrencias_abertas || 0),
     0
@@ -74,37 +57,7 @@ export function Pracas() {
 
   return (
     <main className="dashboard">
-      <header className="topbar">
-        <Link to="/pracas" className="brand">
-          <span className="brand-icon">S</span>
-          <span>
-            <strong>SafeTech</strong>
-            <small>Gestão de espaços públicos</small>
-          </span>
-        </Link>
-
-        <nav className="topbar-actions">
-          <Link to="/ocorrencias/nova" className="button button-primary">
-            + Nova ocorrência
-          </Link>
-
-          <Link to="/minhas-ocorrencias" className="button button-secondary">
-            Minhas ocorrências
-          </Link>
-
-          <Link to="/protocolo" className="button button-secondary">
-            Consultar protocolo
-          </Link>
-
-          <button
-            type="button"
-            className="button button-logout"
-            onClick={logout}
-          >
-            Sair
-          </button>
-        </nav>
-      </header>
+      <Topbar />
 
       <section className="page-content">
         <div className="page-heading">

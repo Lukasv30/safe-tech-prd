@@ -9,15 +9,12 @@ import { NovaOcorrencia } from './pages/NovaOcorrencia';
 import { MinhasOcorrencias } from './pages/MinhasOcorrencias';
 import { Protocolo } from './pages/Protocolo';
 import { RotaProtegida } from './components/RotaProtegida';
+import { Painel } from './pages/Painel';
+import { Alertas } from './pages/Alertas';
+import { Dashboard } from './pages/Dashboard';
 
-function EmDesenvolvimento({ nome }: { nome: string }) {
-  return (
-    <main className="page-content">
-      <h1>{nome}</h1>
-      <p>Esta funcionalidade está aguardando a integração da equipe.</p>
-    </main>
-  );
-}
+const EQUIPE = ['AGENTE', 'GESTOR', 'ADMIN'];
+const GESTAO = ['GESTOR', 'ADMIN'];
 
 export default function App() {
   return (
@@ -33,7 +30,7 @@ export default function App() {
         <Route
           path="/ocorrencias/nova"
           element={
-            <RotaProtegida perfis={['CIDADAO']}>
+            <RotaProtegida>
               <NovaOcorrencia />
             </RotaProtegida>
           }
@@ -42,7 +39,7 @@ export default function App() {
         <Route
           path="/minhas-ocorrencias"
           element={
-            <RotaProtegida perfis={['CIDADAO']}>
+            <RotaProtegida>
               <MinhasOcorrencias />
             </RotaProtegida>
           }
@@ -56,8 +53,8 @@ export default function App() {
         <Route
           path="/painel"
           element={
-            <RotaProtegida perfis={['AGENTE', 'ADMIN']}>
-              <EmDesenvolvimento nome="Painel da equipe" />
+            <RotaProtegida perfis={EQUIPE}>
+              <Painel />
             </RotaProtegida>
           }
         />
@@ -65,8 +62,8 @@ export default function App() {
         <Route
           path="/alertas"
           element={
-            <RotaProtegida perfis={['AGENTE', 'ADMIN']}>
-              <EmDesenvolvimento nome="Alertas" />
+            <RotaProtegida perfis={EQUIPE}>
+              <Alertas />
             </RotaProtegida>
           }
         />
@@ -74,8 +71,8 @@ export default function App() {
         <Route
           path="/dashboard"
           element={
-            <RotaProtegida perfis={['GESTOR', 'ADMIN']}>
-              <EmDesenvolvimento nome="Dashboard" />
+            <RotaProtegida perfis={GESTAO}>
+              <Dashboard />
             </RotaProtegida>
           }
         />

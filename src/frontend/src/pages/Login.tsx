@@ -1,7 +1,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { entrar } from '../api/auth';
+import { entrar, perfilAtual } from '../api/auth';
 import './Auth.css';
 
 export function Login() {
@@ -19,7 +19,9 @@ export function Login() {
 
     try {
       await entrar(email, senha);
-      navigate('/pracas');
+      // Cada perfil cai na sua tela principal: agente no painel, gestor/admin no dashboard
+      const perfil = (await perfilAtual())?.perfil?.toUpperCase();
+      navigate(perfil === 'AGENTE' ? '/painel' : perfil === 'GESTOR' || perfil === 'ADMIN' ? '/dashboard' : '/pracas');
     } catch (err: unknown) {
       setErro(
         err instanceof Error

@@ -90,8 +90,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         usuario,
         perfil,
         carregando,
-        ehEquipe: perfil === 'AGENTE',
-        ehGestor: perfil === 'GESTOR',
+        // Mesmas regras das funções eh_equipe() e eh_gestor() do banco
+        ehEquipe: perfil === 'AGENTE' || perfil === 'GESTOR' || perfil === 'ADMIN',
+        ehGestor: perfil === 'GESTOR' || perfil === 'ADMIN',
         ehAdmin: perfil === 'ADMIN',
         sair,
       }}
