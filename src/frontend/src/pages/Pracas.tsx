@@ -1,211 +1,122 @@
-
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Bell, LayoutGrid, Map, MapPin, Plus, Search, Star, TriangleAlert, Trees } from 'lucide-react';
 import { listarPracas, type PracaResumo } from '../api/pracas';
-import { Topbar } from '../components/Topbar';
+import { useAuth } from '../contexts/AuthContext';
+import { Banner, Card, Empty, LegendaMapa, NivelBadge, PageHeader, SkeletonCards, Stat } from '../components/ui';
+import { NIVEL, mensagemErro, nivelAtencao, nota, numero, type Nivel } from '../lib/format';
+
+const MapaPracas = lazy(() => import('../components/MapaPracas'));
+
+type Ordem = 'atencao' | 'nome' | 'nota';
+const PESO_NIVEL: Record<Nivel, number> = { critica: 3, atencao: 2, tranquila: 1 };
 
 export function Pracas() {
-  const [pracas, setPracas] = useState<PracaResumo[]>([]);
+  const { usuario } = useAuth();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [pracas, setPracas] = useState<PracaResumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const [busca, setBusca] = useState('');
+  const [nivel, setNivel] = useState<Nivel | 'todas'>('todas');
+  const [ordem, setOrdem] = useState<Ordem>('atencao');
+  const visao = params.get('visao') === 'mapa' ? 'mapa' : 'cards';
 
+  const buscar = () => listarPracas().then((d) => { setPracas(d); setErro(null); }).catch((e) => setErro(mensagemErro(e)));
+  useEffect(() => { buscar(); }, []);
 
-  useEffect(() => {
-    let ativo = true;
+  const filtradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return (pracas ?? [])
+      .filter((p) => !termo || `${p.nome} ${p.bairro}`.toLowerCase().includes(termo))
+      .filter((p) => nivel === 'todas' || nivelAtencao(p) === nivel)
+      .sort((a, b) =>
+        ordem === 'nome' ? a.nome.localeCompare(b.nome)
+          : ordem === 'nota' ? Number(b.nota_media_seguranca ?? 0) - Number(a.nota_media_seguranca ?? 0)
+            : PESO_NIVEL[nivelAtencao(b)] - PESO_NIVEL[nivelAtencao(a)] || b.ocorrencias_abertas - a.ocorrencias_abertas);
+  }, [pracas, busca, nivel, ordem]);
 
-    async function carregarPracas() {
-      try {
-        setCarregando(true);
-        setErro(null);
-
-        const dados = await listarPracas();
-
-        if (ativo) {
-          setPracas(dados);
-        }
-      } catch (error) {
-        if (ativo) {
-          setErro(
-            error instanceof Error
-              ? error.message
-              : 'Não foi possível carregar as praças.'
-          );
-        }
-      } finally {
-        if (ativo) {
-          setCarregando(false);
-        }
-      }
-    }
-
-    carregarPracas();
-
-    return () => {
-      ativo = false;
-    };
-  }, []);
-
-  const totalOcorrencias = pracas.reduce(
-    (total, praca) => total + (praca.ocorrencias_abertas || 0),
-    0
-  );
-
-  const totalAlertas = pracas.reduce(
-    (total, praca) => total + (praca.alertas_novos || 0),
-    0
-  );
+  const soma = (k: 'ocorrencias_abertas' | 'alertas_novos') => (pracas ?? []).reduce((s, p) => s + (p[k] ?? 0), 0);
+  const contagem = (n: Nivel) => (pracas ?? []).filter((p) => nivelAtencao(p) === n).length;
+  const notas = (pracas ?? []).filter((p) => p.nota_media_seguranca != null);
+  const media = notas.length ? notas.reduce((s, p) => s + Number(p.nota_media_seguranca), 0) / notas.length : null;
 
   return (
-    <main className="dashboard">
-      <Topbar />
+    <>
+      <PageHeader
+        eyebrow="Explorar"
+        title="Praças e parques"
+        description="Situação de cada espaço monitorado no Recife: ocorrências em aberto, alertas dos equipamentos e a sensação de segurança de quem frequenta."
+        actions={<Link to={usuario ? '/ocorrencias/nova' : '/login'} className="btn btn-primary"><Plus /> Registrar ocorrência</Link>}
+      />
 
-      <section className="page-content">
-        <div className="page-heading">
-          <div>
-            <span className="eyebrow">PAINEL DO CIDADÃO</span>
-            <h1>Praças públicas</h1>
-            <p>
-              Acompanhe a situação das praças e contribua para melhorar
-              os espaços da sua cidade.
-            </p>
+      {erro && <Banner title="Não foi possível carregar as praças" onRetry={buscar}>{erro}</Banner>}
+
+      <section className="stats">
+        <Stat label="Praças monitoradas" value={pracas ? numero(pracas.length) : '—'} hint={pracas ? `${contagem('critica')} em nível crítico` : ' '} icon={Trees} tom="primary" />
+        <Stat label="Ocorrências em aberto" value={pracas ? numero(soma('ocorrencias_abertas')) : '—'} hint="Abertas, em análise ou em atendimento" icon={TriangleAlert} tom="warning" />
+        <Stat label="Alertas aguardando equipe" value={pracas ? numero(soma('alertas_novos')) : '—'} hint="Botões de pânico e sensores" icon={Bell} tom="danger" />
+        <Stat label="Sensação de segurança" value={media != null ? `${nota(media)} / 5` : '—'} hint="Média das avaliações dos cidadãos" icon={Star} tom="success" />
+      </section>
+
+      <div className="toolbar">
+        <label className="input-icon">
+          <Search aria-hidden />
+          <span className="sr-only">Buscar praça</span>
+          <input className="input" placeholder="Buscar por nome ou bairro" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </label>
+        <div className="chips" role="group" aria-label="Filtrar por nível de atenção">
+          <button type="button" className={`chip${nivel === 'todas' ? ' active' : ''}`} onClick={() => setNivel('todas')}>Todas <small>{pracas?.length ?? 0}</small></button>
+          {(Object.keys(NIVEL) as Nivel[]).map((n) => (
+            <button key={n} type="button" className={`chip${nivel === n ? ' active' : ''}`} onClick={() => setNivel(n)}>{NIVEL[n].rotulo} <small>{contagem(n)}</small></button>
+          ))}
+        </div>
+        <div className="toolbar-end">
+          {visao === 'cards' && (
+            <select className="select" style={{ width: 'auto' }} value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordenar">
+              <option value="atencao">Mais atenção primeiro</option>
+              <option value="nota">Melhor avaliadas</option>
+              <option value="nome">Nome (A–Z)</option>
+            </select>
+          )}
+          <div className="segmented" role="group" aria-label="Modo de visualização">
+            <button type="button" className={visao === 'cards' ? 'active' : ''} onClick={() => setParams({})}><LayoutGrid /> Lista</button>
+            <button type="button" className={visao === 'mapa' ? 'active' : ''} onClick={() => setParams({ visao: 'mapa' })}><Map /> Mapa</button>
           </div>
         </div>
+      </div>
 
-        {erro && (
-          <div className="alert alert-error" role="alert">
-            <strong>Não foi possível concluir a operação.</strong>
-            <p>{erro}</p>
-          </div>
-        )}
-
-        <section className="stats-grid">
-          <article className="stat-card">
-            <span className="stat-label">Praças cadastradas</span>
-            <strong className="stat-value">
-              {carregando ? '—' : pracas.length}
-            </strong>
-            <span className="stat-description">
-              Espaços disponíveis no sistema
-            </span>
-          </article>
-
-          <article className="stat-card">
-            <span className="stat-label">Ocorrências abertas</span>
-            <strong className="stat-value">
-              {carregando ? '—' : totalOcorrencias}
-            </strong>
-            <span className="stat-description">
-              Ocorrências em acompanhamento
-            </span>
-          </article>
-
-          <article className="stat-card">
-            <span className="stat-label">Novos alertas</span>
-            <strong className="stat-value">
-              {carregando ? '—' : totalAlertas}
-            </strong>
-            <span className="stat-description">
-              Alertas registrados nas praças
-            </span>
-          </article>
-        </section>
-
-        <section className="content-card">
-          <div className="section-heading">
-            <div>
-              <h2>Lista de praças</h2>
-              <p>Consulte os dados e registre novas ocorrências.</p>
-            </div>
-
-            <span className="results-count">
-              {carregando ? 'Carregando...' : `${pracas.length} praça(s)`}
-            </span>
-          </div>
-
-          {carregando ? (
-            <div className="empty-state">
-              <div className="loading-spinner" />
-              <p>Carregando informações das praças...</p>
-            </div>
-          ) : pracas.length === 0 ? (
-            <div className="empty-state">
-              <h3>Nenhuma praça encontrada</h3>
-              <p>
-                Não existem praças disponíveis para exibição no momento.
-              </p>
-            </div>
-          ) : (
-            <div className="table-container">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Praça</th>
-                    <th>Bairro</th>
-                    <th>Cidade</th>
-                    <th>Ocorrências</th>
-                    <th>Alertas</th>
-                    <th>Nota média</th>
-                    <th>Ações</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {pracas.map((praca) => (
-                    <tr key={praca.id}>
-                      <td className="praca-name">{praca.nome}</td>
-                      <td>{praca.bairro || '—'}</td>
-                      <td>{praca.cidade || '—'}</td>
-
-                      <td>
-                        <span className="number-badge">
-                          {praca.ocorrencias_abertas}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span className="number-badge">
-                          {praca.alertas_novos}
-                        </span>
-                      </td>
-
-                      <td>
-                        {praca.nota_media_seguranca !== null
-                          ? praca.nota_media_seguranca.toLocaleString(
-                              'pt-BR',
-                              { maximumFractionDigits: 1 }
-                            )
-                          : '—'}
-                      </td>
-
-                      <td>
-                        <div className="table-actions">
-                          <Link
-                            to={`/pracas/${praca.id}`}
-                            className="table-action"
-                          >
-                            Ver detalhes
-                          </Link>
-
-                          <Link
-                            to={`/ocorrencias/nova?praca=${encodeURIComponent(praca.id)}`}
-                            className="table-action"
-                          >
-                            Registrar ocorrência
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <footer className="page-footer">
-          SafeTech — Tecnologia a serviço da comunidade.
-        </footer>
-      </section>
-    </main>
+      {!pracas && !erro ? (
+        <SkeletonCards />
+      ) : visao === 'mapa' ? (
+        <Card body={false}>
+          <Suspense fallback={<div className="map skeleton map-flat" />}>
+            <MapaPracas pracas={filtradas} plano onSelect={(id) => navigate(`/pracas/${id}`)} />
+          </Suspense>
+          <LegendaMapa />
+        </Card>
+      ) : filtradas.length === 0 ? (
+        <Card><Empty icon={Search} title="Nenhuma praça encontrada" description="Tente outro nome, bairro ou nível de atenção." /></Card>
+      ) : (
+        <div className="praca-grid">
+          {filtradas.map((p) => (
+            <Link key={p.id} to={`/pracas/${p.id}`} className="praca-card">
+              <div className="praca-card-top">
+                <div>
+                  <h3>{p.nome}</h3>
+                  <div className="praca-card-sub"><MapPin aria-hidden /> {p.bairro}, {p.cidade}</div>
+                </div>
+                <NivelBadge praca={p} />
+              </div>
+              <div className="praca-metrics">
+                <div className="praca-metric"><strong>{p.ocorrencias_abertas}</strong><span>em aberto</span></div>
+                <div className={`praca-metric${p.alertas_novos > 0 ? ' alerta' : ''}`}><strong>{p.alertas_novos}</strong><span>alertas</span></div>
+                <div className="praca-metric"><strong>{nota(p.nota_media_seguranca)}</strong><span>{p.qtd_avaliacoes} avaliações</span></div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

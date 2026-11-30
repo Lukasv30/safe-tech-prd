@@ -1,244 +1,125 @@
-
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { consultarProtocolo } from '../api/ocorrencias';
-import './Protocolo.css';
+import { Check, Copy, FileSearch, Hash, MapPin, Search, Tag } from 'lucide-react';
+import { consultarProtocolo, type ProtocoloConsulta } from '../api/ocorrencias';
+import { Banner, Card, Empty, GravidadeBadge, Loader, PageHeader, StatusBadge } from '../components/ui';
+import { dataHora, mensagemErro, relativo, rotuloStatus } from '../lib/format';
 
-function Valor({ v }: { v: unknown }) {
-  if (v === null || v === undefined || v === '') {
-    return <>—</>;
-  }
-
-  if (Array.isArray(v)) {
-    return (
-      <ul>
-        {v.map((item, indice) => (
-          <li key={indice}>
-            <Valor v={item} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
-  if (typeof v === 'object') {
-    return (
-      <ul>
-        {Object.entries(v as Record<string, unknown>).map(([chave, valor]) => (
-          <li key={chave}>
-            <strong>{chave.replaceAll('_', ' ')}:</strong>{' '}
-            <Valor v={valor} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
-  return <>{String(v)}</>;
-}
+const ETAPAS = ['ABERTA', 'EM_ANALISE', 'EM_ATENDIMENTO', 'RESOLVIDA'];
 
 export function Protocolo() {
-  const [params] = useSearchParams();
-  const codigoInicial = params.get('codigo') ?? '';
-
-  const [protocolo, setProtocolo] = useState(codigoInicial);
-  const [resultado, setResultado] = useState<unknown>(undefined);
+  const [params, setParams] = useSearchParams();
+  const codigo = params.get('p')?.trim().toUpperCase() ?? '';
+  const [digitado, setDigitado] = useState(codigo);
+  const [resultado, setResultado] = useState<{ codigo: string; dados: ProtocoloConsulta | null } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(Boolean(codigoInicial));
+  const [copiado, setCopiado] = useState(false);
 
+  // A busca é guiada pela URL (/protocolo?p=STC-...): permite link direto e o botão "voltar"
   useEffect(() => {
-    if (!codigoInicial) return;
-
+    if (!codigo) return;
     let ativo = true;
+    consultarProtocolo(codigo)
+      .then((dados) => { if (ativo) { setResultado({ codigo, dados }); setErro(null); } })
+      .catch((e) => { if (ativo) setErro(mensagemErro(e)); });
+    return () => { ativo = false; };
+  }, [codigo]);
 
-    consultarProtocolo(codigoInicial.trim())
-      .then((dados) => {
-        if (ativo) {
-          setResultado(dados);
-        }
-      })
-      .catch((error: unknown) => {
-        if (ativo) {
-          setErro(
-            error instanceof Error
-              ? error.message
-              : 'Não foi possível consultar o protocolo.'
-          );
-        }
-      })
-      .finally(() => {
-        if (ativo) {
-          setCarregando(false);
-        }
-      });
-
-    return () => {
-      ativo = false;
-    };
-  }, [codigoInicial]);
-
-  async function executarConsulta(codigo: string) {
-    setErro(null);
-    setResultado(undefined);
-    setCarregando(true);
-
-    try {
-      const dados = await consultarProtocolo(codigo.trim());
-      setResultado(dados);
-    } catch (error) {
-      setErro(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível consultar o protocolo.'
-      );
-    } finally {
-      setCarregando(false);
-    }
+  function consultar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const c = digitado.trim().toUpperCase();
+    if (c) setParams({ p: c });
   }
 
-  async function consultar(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const codigo = protocolo.trim();
-
-    if (!codigo) {
-      setErro('Informe o número do protocolo.');
-      return;
-    }
-
-    await executarConsulta(codigo);
+  async function copiarLink() {
+    try { await navigator.clipboard.writeText(window.location.href); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* sem permissão */ }
   }
 
-  const naoEncontrado =
-    resultado === null ||
-    (Array.isArray(resultado) && resultado.length === 0);
+  const carregando = Boolean(codigo) && resultado?.codigo !== codigo && !erro;
+  const dados = resultado?.codigo === codigo ? resultado.dados : undefined;
+  const cancelada = dados?.status === 'CANCELADA';
+  const atual = dados ? ETAPAS.indexOf(dados.status) : -1;
 
   return (
-    <main className="dashboard">
-      <header className="topbar">
-        <Link to="/pracas" className="brand">
-          <span className="brand-icon">S</span>
-          <span>
-            <strong>SafeTech</strong>
-            <small>Gestão de espaços públicos</small>
-          </span>
-        </Link>
+    <>
+      <PageHeader eyebrow="Acompanhamento" title="Consultar protocolo" description="Acompanhe qualquer ocorrência pelo número recebido no registro. Não precisa de login." />
 
-        <nav className="topbar-actions">
-          <Link to="/pracas" className="button button-secondary">
-            Voltar às praças
-          </Link>
+      <Card className="protocol-search" body={false}>
+        <form className="card-body" onSubmit={consultar}>
+          <label className="input-icon" style={{ flex: 1 }}>
+            <Hash aria-hidden />
+            <span className="sr-only">Número do protocolo</span>
+            <input className="input mono" placeholder="STC-2026-000001" value={digitado} onChange={(e) => setDigitado(e.target.value)} required autoFocus={!codigo} />
+          </label>
+          <button type="submit" className="btn btn-primary"><Search /> Consultar</button>
+        </form>
+      </Card>
 
-          <Link
-            to="/ocorrencias/minhas"
-            className="button button-secondary"
-          >
-            Minhas ocorrências
-          </Link>
-        </nav>
-      </header>
+      {erro && <Banner title="Não foi possível consultar">{erro}</Banner>}
+      {carregando && <Loader label="Buscando protocolo..." />}
 
-      <section className="page-content protocol-page">
-        <div className="page-heading">
-          <span className="eyebrow">ACOMPANHAMENTO</span>
-          <h1>Consultar protocolo</h1>
-          <p>
-            Acompanhe o andamento da sua ocorrência de maneira simples
-            e transparente.
-          </p>
-        </div>
+      {!codigo && !erro && (
+        <Card><Empty icon={FileSearch} title="Digite o número do protocolo" description="Ele aparece na tela de confirmação do registro e em Minhas ocorrências. Formato: STC-AAAA-NNNNNN." /></Card>
+      )}
 
-        <section className="content-card protocol-search-card">
-          <div className="protocol-search-icon">⌕</div>
+      {dados === null && (
+        <Card><Empty icon={Search} title="Protocolo não encontrado" description={`Não existe ocorrência com o número ${codigo}. Confira se foi digitado corretamente.`} /></Card>
+      )}
 
-          <div className="section-heading">
-            <div>
-              <h2>Localizar ocorrência</h2>
-              <p>
-                Informe o número do protocolo recebido após o registro.
-              </p>
-            </div>
-          </div>
-
-          <form className="protocol-search-form" onSubmit={consultar}>
-            <div>
-              <label htmlFor="protocolo">Número do protocolo *</label>
-
-              <input
-                id="protocolo"
-                type="text"
-                placeholder="Ex.: ST-2026-000123"
-                value={protocolo}
-                onChange={(event) => setProtocolo(event.target.value)}
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="button button-primary"
-              disabled={carregando}
-            >
-              {carregando ? 'Consultando...' : 'Consultar protocolo'}
-            </button>
-          </form>
-
-          <p className="protocol-help">
-            <span>ⓘ</span>
-            Utilize o código informado quando sua ocorrência foi registrada.
-          </p>
-        </section>
-
-        {erro && (
-          <div className="alert alert-error" role="alert">
-            <strong>Erro na consulta</strong>
-            <p>{erro}</p>
-          </div>
-        )}
-
-        {carregando && (
-          <section className="content-card">
-            <div className="empty-state">
-              <div className="loading-spinner" />
-              <p>Buscando informações do protocolo...</p>
-            </div>
-          </section>
-        )}
-
-        {!carregando && naoEncontrado && (
-          <section className="content-card protocol-feedback">
-            <div className="protocol-feedback-icon">?</div>
-            <h3>Protocolo não encontrado</h3>
-            <p>
-              Confira se o código foi digitado corretamente e tente
-              realizar a consulta novamente.
-            </p>
-          </section>
-        )}
-
-        {!carregando &&
-          resultado !== undefined &&
-          resultado !== null &&
-          !naoEncontrado && (
-            <section className="content-card protocol-result-card">
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">RESULTADO DA CONSULTA</span>
-                  <h2>Informações da ocorrência</h2>
-                  <p>Dados retornados pelo sistema.</p>
+      {dados && (
+        <div className="grid grid-main">
+          <Card>
+            <div className="protocol-head">
+              <div>
+                <span className="protocol-code"><Hash size={15} /> {dados.protocolo}</span>
+                <h2 style={{ fontSize: 21, marginTop: 6 }}>{dados.titulo}</h2>
+                <div className="meta">
+                  <span><MapPin aria-hidden /> {dados.praca}</span>
+                  <span><Tag aria-hidden /> {dados.categoria}</span>
+                  <span>Registrada {relativo(dados.ocorrida_em)}</span>
                 </div>
               </div>
-
-              <div className="protocol-result">
-                <Valor v={resultado} />
+              <div className="row" style={{ alignItems: 'flex-start' }}>
+                <GravidadeBadge gravidade={dados.gravidade} />
+                <StatusBadge status={dados.status} />
               </div>
-            </section>
-          )}
+            </div>
 
-        <footer className="page-footer">
-          SafeTech — Tecnologia a serviço da comunidade.
-        </footer>
-      </section>
-    </main>
+            <div className="mt-24">
+              {cancelada ? (
+                <Banner tipo="info" title="Ocorrência cancelada">A equipe encerrou este registro sem atendimento. Veja o motivo na linha do tempo.</Banner>
+              ) : (
+                <div className="stepper" aria-label={`Etapa atual: ${rotuloStatus(dados.status)}`}>
+                  {ETAPAS.map((e, i) => (
+                    <div key={e} className={`stepper-step${i < atual || (i === atual && e === 'RESOLVIDA') ? ' done' : i === atual ? ' current' : ''}`}>
+                      <div className="stepper-bar" />
+                      <span className="stepper-label">{rotuloStatus(e)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="row mt-24">
+              <button type="button" className="btn btn-sm btn-secondary" onClick={copiarLink}>{copiado ? <Check /> : <Copy />} {copiado ? 'Link copiado' : 'Copiar link'}</button>
+              <Link to="/pracas" className="btn btn-sm btn-ghost">Ver praças</Link>
+            </div>
+          </Card>
+
+          <Card title="Linha do tempo" description="Cada mudança de status, com observações da equipe">
+            <ol className="timeline">
+              {[...dados.historico].reverse().map((h, i) => (
+                <li key={`${h.em}-${i}`} className={i === 0 ? 'done' : ''}>
+                  <span className="timeline-dot" />
+                  <div className="timeline-title">{h.de ? `${rotuloStatus(h.de)} → ` : ''}{rotuloStatus(h.para)}</div>
+                  <div className="timeline-time">{dataHora(h.em)}</div>
+                  {h.observacao && <div className="timeline-note">{h.observacao}</div>}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+      )}
+    </>
   );
 }

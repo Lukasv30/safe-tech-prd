@@ -1,17 +1,25 @@
-
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-
-import { Login } from './pages/Login';
-import { Cadastro } from './pages/Cadastro';
-import { Pracas } from './pages/Pracas';
-import { DetalhePraca } from './pages/DetalhePraca';
-import { NovaOcorrencia } from './pages/NovaOcorrencia';
-import { MinhasOcorrencias } from './pages/MinhasOcorrencias';
-import { Protocolo } from './pages/Protocolo';
+import { lazy, Suspense, type ComponentType } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/layout/AppShell';
 import { RotaProtegida } from './components/RotaProtegida';
-import { Painel } from './pages/Painel';
-import { Alertas } from './pages/Alertas';
-import { Dashboard } from './pages/Dashboard';
+import { Loader } from './components/ui';
+
+// Cada página vira um arquivo separado no build: quem é cidadão não baixa o código do painel nem do dashboard.
+const pagina = <K extends string>(carregar: () => Promise<Record<K, ComponentType>>, nome: K) =>
+  lazy(() => carregar().then((m) => ({ default: m[nome] })));
+
+const Inicio = pagina(() => import('./pages/Inicio'), 'Inicio');
+const Login = pagina(() => import('./pages/Login'), 'Login');
+const Cadastro = pagina(() => import('./pages/Cadastro'), 'Cadastro');
+const Pracas = pagina(() => import('./pages/Pracas'), 'Pracas');
+const DetalhePraca = pagina(() => import('./pages/DetalhePraca'), 'DetalhePraca');
+const Protocolo = pagina(() => import('./pages/Protocolo'), 'Protocolo');
+const NovaOcorrencia = pagina(() => import('./pages/NovaOcorrencia'), 'NovaOcorrencia');
+const MinhasOcorrencias = pagina(() => import('./pages/MinhasOcorrencias'), 'MinhasOcorrencias');
+const Painel = pagina(() => import('./pages/Painel'), 'Painel');
+const Alertas = pagina(() => import('./pages/Alertas'), 'Alertas');
+const Dashboard = pagina(() => import('./pages/Dashboard'), 'Dashboard');
+const NaoEncontrada = pagina(() => import('./pages/NaoEncontrada'), 'NaoEncontrada');
 
 const EQUIPE = ['AGENTE', 'GESTOR', 'ADMIN'];
 const GESTAO = ['GESTOR', 'ADMIN'];
@@ -19,66 +27,31 @@ const GESTAO = ['GESTOR', 'ADMIN'];
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/cadastro" element={<Cadastro />} />
-        <Route path="/protocolo" element={<Protocolo />} />
+      <Suspense fallback={<Loader />}>
+        <Routes>
+          {/* Páginas sem a barra lateral */}
+          <Route path="/" element={<Inicio />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/cadastro" element={<Cadastro />} />
 
-        <Route path="/pracas" element={<Pracas />} />
-        <Route path="/pracas/:id" element={<DetalhePraca />} />
+          {/* Aplicação */}
+          <Route element={<AppShell />}>
+            <Route path="/pracas" element={<Pracas />} />
+            <Route path="/pracas/:id" element={<DetalhePraca />} />
+            <Route path="/protocolo" element={<Protocolo />} />
 
-        <Route
-          path="/ocorrencias/nova"
-          element={
-            <RotaProtegida>
-              <NovaOcorrencia />
-            </RotaProtegida>
-          }
-        />
+            <Route path="/ocorrencias/nova" element={<RotaProtegida><NovaOcorrencia /></RotaProtegida>} />
+            <Route path="/minhas-ocorrencias" element={<RotaProtegida><MinhasOcorrencias /></RotaProtegida>} />
+            <Route path="/ocorrencias/minhas" element={<Navigate to="/minhas-ocorrencias" replace />} />
 
-        <Route
-          path="/minhas-ocorrencias"
-          element={
-            <RotaProtegida>
-              <MinhasOcorrencias />
-            </RotaProtegida>
-          }
-        />
+            <Route path="/painel" element={<RotaProtegida perfis={EQUIPE}><Painel /></RotaProtegida>} />
+            <Route path="/alertas" element={<RotaProtegida perfis={EQUIPE}><Alertas /></RotaProtegida>} />
+            <Route path="/dashboard" element={<RotaProtegida perfis={GESTAO}><Dashboard /></RotaProtegida>} />
 
-        <Route
-          path="/ocorrencias/minhas"
-          element={<Navigate to="/minhas-ocorrencias" replace />}
-        />
-
-        <Route
-          path="/painel"
-          element={
-            <RotaProtegida perfis={EQUIPE}>
-              <Painel />
-            </RotaProtegida>
-          }
-        />
-
-        <Route
-          path="/alertas"
-          element={
-            <RotaProtegida perfis={EQUIPE}>
-              <Alertas />
-            </RotaProtegida>
-          }
-        />
-
-        <Route
-          path="/dashboard"
-          element={
-            <RotaProtegida perfis={GESTAO}>
-              <Dashboard />
-            </RotaProtegida>
-          }
-        />
-
-        <Route path="*" element={<Navigate to="/pracas" replace />} />
-      </Routes>
+            <Route path="*" element={<NaoEncontrada />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

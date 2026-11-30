@@ -85,7 +85,8 @@ safe-tech-prd/
 │   │   └── 05_views.sql             # Views de apoio (dashboard, ocorrências abertas)
 │   ├── seeds/
 │   │   ├── 01_seed_dev.sql          # Dados iniciais para desenvolvimento
-│   │   └── 02_seed_demo_cp3.sql     # Massa de dados para a demonstração do MVP
+│   │   ├── 02_seed_demo_cp3.sql     # Massa de dados para a demonstração do MVP
+│   │   └── 03_pracas_recife.sql     # 10 praças e parques conhecidos do Recife, com equipamentos e ocorrências
 │   ├── supabase/                    # Grants da API, Auth, RLS, Storage, usuários demo (01..05) — só no Supabase
 │   └── scripts/
 │       ├── healthcheck.sh           # Testa a API do Supabase (praças, resumo, RPC)
@@ -102,6 +103,41 @@ safe-tech-prd/
 └── src/
     ├── backend/                     # Reservado (a lógica de servidor vive no Supabase: RPC + Edge Functions)
     └── frontend/                    # React + Vite + supabase-js (vercel.json: deploy na Vercel)
+        └── src/
+            ├── api/                 # Uma função por endpoint (REST, RPC, Storage, Realtime)
+            ├── components/          # ui.tsx (design system), layout/ (AppShell, AuthLayout), MapaPracas
+            ├── contexts/            # AuthContext: sessão e perfil do usuário
+            ├── lib/                 # supabase.ts (cliente) e format.ts (rótulos, datas, nível de atenção)
+            ├── pages/               # Uma tela por arquivo, carregada sob demanda
+            └── styles/app.css       # Tokens e componentes visuais
+```
+
+## Front-end
+
+Aplicação React 19 + Vite + TypeScript, publicada em https://safe-tech-prd.vercel.app.
+
+| Perfil | Telas |
+|--------|-------|
+| Público | Página inicial, praças (lista e mapa), detalhe da praça, consulta de protocolo |
+| Cidadão | Registrar ocorrência (com fotos e opção anônima), minhas ocorrências, avaliar praça |
+| Agente | Painel de ocorrências (assumir, analisar, finalizar, cancelar), alertas em tempo real |
+| Gestor / Admin | Tudo do agente + dashboard com indicadores |
+
+- **Design system próprio** em `src/styles/app.css` (tokens de cor, tipografia Inter, componentes) e `src/components/ui.tsx`.
+  Ícones: `lucide-react`. Mapa: `leaflet` com OpenStreetMap.
+- **Carregamento sob demanda:** cada página e o mapa viram arquivos separados no build; o cidadão não baixa o
+  código do painel nem do dashboard.
+- **Nível de atenção da praça** (Tranquila, Atenção, Crítica): combina ocorrências em aberto, alertas pendentes e a
+  nota dos cidadãos (`src/lib/format.ts`). Aparece no mapa, nos cartões, no detalhe e no ranking do dashboard.
+- **Acesso rápido de demonstração** na tela de login (cidadão, agente, gestor). Para esconder:
+  `VITE_MOSTRAR_DEMO=false` nas variáveis da Vercel.
+
+```bash
+cd src/frontend
+cp .env.example .env      # VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY
+npm ci
+npm run dev               # http://localhost:5173
+npm run lint && npm run build
 ```
 
 ## Back-end: Supabase (Checkpoint 2)
@@ -166,6 +202,7 @@ A mesma DDL do Checkpoint 1 foi aplicada no **SQL Editor** e, em seguida, os scr
 | 9 | `database/supabase/09_rpc_cp3.sql` | RPCs do MVP: `detalhe_praca`, `avaliar_praca`, `registrar_anexo`, `dashboard_resumo` |
 | 10 | `database/supabase/10_hardening_cp3.sql` | Views `vw_ocorrencia_aberta` e `vw_alerta_pendente` passam a respeitar o RLS (`security_invoker`), Realtime em `alerta` e `ocorrencia`, uma avaliação por usuário/praça, exclusão do próprio anexo |
 | 11 | `database/seeds/02_seed_demo_cp3.sql` | Massa de dados para a demonstração (30 dias de ocorrências, alertas, rondas, avaliações). Idempotente |
+| 12 | `database/seeds/03_pracas_recife.sql` | 10 praças e parques conhecidos do Recife (Jaqueira, Tamarineira, Dona Lindu, 13 de Maio...) com equipamentos, ocorrências e avaliações. Idempotente |
 
 Antes de uma apresentação, `database/scripts/limpar_e2e.sql` remove os registros `[E2E]` criados pelos testes.
 

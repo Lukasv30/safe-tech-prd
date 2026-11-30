@@ -1,32 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Bell, Camera, Check, CircleX, MapPin, ShieldAlert, Siren, UserRound, type LucideIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { Topbar } from '../components/Topbar';
 import {
-  listarAlertasPendentes, listarAlertasTratados, reconhecerAlerta, assinarAlertas,
-  type AlertaPendente, type Alerta, type StatusAlerta,
+  assinarAlertas, listarAlertasPendentes, listarAlertasTratados, reconhecerAlerta,
+  type Alerta, type AlertaPendente, type StatusAlerta,
 } from '../api/alertas';
-import './Equipe.css';
+import { AlertaBadge, Banner, Card, Empty, GravidadeBadge, PageHeader, SkeletonCards, Stat } from '../components/ui';
+import { ORIGEM_ALERTA, TIPO_EQUIPAMENTO, dataHora, mensagemErro, relativo } from '../lib/format';
 
-const ORIGEM: Record<string, string> = { EQUIPAMENTO: 'Equipamento', BOTAO_PANICO: 'Botão de pânico', MANUAL: 'Manual' };
-const rotulo = (s: string) => s.replace('_', ' ');
+const ICONE_ORIGEM: Record<string, LucideIcon> = { BOTAO_PANICO: Siren, EQUIPAMENTO: Camera, MANUAL: UserRound };
 
 export function Alertas() {
   const [pendentes, setPendentes] = useState<AlertaPendente[] | null>(null);
   const [tratados, setTratados] = useState<Alerta[]>([]);
   const [erro, setErro] = useState<string | null>(null);
-  const [conectado, setConectado] = useState(false);
-  const [novos, setNovos] = useState<string[]>([]); // alertas que chegaram ao vivo (piscam)
+  const [aoVivo, setAoVivo] = useState(false);
+  const [novos, setNovos] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   const carregar = useCallback(() =>
     Promise.all([listarAlertasPendentes(), listarAlertasTratados()])
-      .then(([p, t]) => { setPendentes(p); setTratados(t); })
-      .catch((e: Error) => setErro(e.message)), []);
+      .then(([p, t]) => { setPendentes(p); setTratados(t); setErro(null); })
+      .catch((e) => setErro(mensagemErro(e))), []);
 
   useEffect(() => {
     carregar();
-    // Tempo real: qualquer INSERT/UPDATE em safetech.alerta recarrega as listas.
+    // Tempo real: INSERT/UPDATE em safetech.alerta recarrega as listas; alertas novos piscam por alguns segundos
     const canal = assinarAlertas((payload) => {
       if (payload.eventType === 'INSERT') {
         const id = (payload.new as Alerta).id;
@@ -34,102 +34,86 @@ export function Alertas() {
         setTimeout(() => setNovos((n) => n.filter((x) => x !== id)), 8000);
       }
       carregar();
-    });
-    const timer = setInterval(() => setConectado(canal.state === 'joined'), 1000);
-    return () => { clearInterval(timer); supabase.removeChannel(canal); };
+    }, 'alertas-tela');
+    const t = setInterval(() => setAoVivo(canal.state === 'joined'), 1000);
+    return () => { clearInterval(t); supabase.removeChannel(canal); };
   }, [carregar]);
 
   async function tratar(id: string, status: Exclude<StatusAlerta, 'NOVO'>) {
     setOcupado(id); setErro(null);
-    try { await reconhecerAlerta(id, status); await carregar(); }
-    catch (e) { setErro((e as Error).message); }
-    finally { setOcupado(null); }
+    try { await reconhecerAlerta(id, status); await carregar(); } catch (e) { setErro(mensagemErro(e)); } finally { setOcupado(null); }
   }
 
+  const criticos = (pendentes ?? []).filter((a) => a.gravidade === 'CRITICA').length;
+  const panico = (pendentes ?? []).filter((a) => a.origem === 'BOTAO_PANICO').length;
+  const emTratamento = tratados.filter((t) => t.status === 'RECONHECIDO').length;
+
   return (
-    <main className="dashboard">
-      <Topbar />
-      <section className="page-content">
-        <div className="page-heading">
-          <span className="eyebrow">EQUIPE</span>
-          <h1>
-            Alertas
-            <span className={conectado ? 'eq-tag eq-ao-vivo eq-on' : 'eq-tag eq-ao-vivo'} title="Conexão em tempo real">
-              {conectado ? '● ao vivo' : '○ conectando'}
-            </span>
-          </h1>
-          <p>Botões de pânico, câmeras e sensores aparecem aqui sem recarregar a página. Reconheça para avisar a equipe que alguém está tratando.</p>
-        </div>
+    <>
+      <PageHeader
+        eyebrow="Operação"
+        title="Alertas"
+        description="Botões de pânico, câmeras e sensores aparecem aqui assim que disparam. Reconheça para avisar a equipe que alguém está tratando."
+        actions={<span className={`live${aoVivo ? ' on' : ''}`} role="status"><i /> {aoVivo ? 'Ao vivo' : 'Conectando...'}</span>}
+      />
+      {erro && <Banner title="Não foi possível concluir a operação">{erro}</Banner>}
 
-        {erro && (
-          <div className="alert alert-error" role="alert">
-            <strong>Não foi possível concluir a operação.</strong>
-            <p>{erro}</p>
-          </div>
-        )}
+      <section className="stats">
+        <Stat label="Aguardando equipe" value={pendentes ? pendentes.length : '—'} icon={Bell} tom="danger" />
+        <Stat label="Críticos" value={pendentes ? criticos : '—'} hint="Prioridade máxima" icon={ShieldAlert} tom="danger" />
+        <Stat label="Botão de pânico" value={pendentes ? panico : '—'} hint="Acionados por pessoas no local" icon={Siren} tom="warning" />
+        <Stat label="Em tratamento" value={emTratamento} hint="Reconhecidos, ainda não encerrados" icon={Check} tom="primary" />
+      </section>
 
-        <section className="content-card">
-          <div className="section-heading">
-            <h2>Pendentes <span className="number-badge">{pendentes?.length ?? '—'}</span></h2>
-          </div>
-          {!pendentes ? (
-            <div className="empty-state"><div className="loading-spinner" /><p>Carregando alertas...</p></div>
-          ) : pendentes.length === 0 ? (
-            <div className="empty-state"><strong>Nenhum alerta pendente.</strong><p className="eq-suave">Quando um equipamento disparar, ele aparece aqui na hora.</p></div>
+      <Card title="Pendentes" description="Mais recentes primeiro" body={false}>
+        {!pendentes && !erro ? <div className="card-body"><SkeletonCards n={2} altura={90} /></div>
+          : (pendentes ?? []).length === 0 ? (
+            <Empty icon={Bell} title="Nenhum alerta pendente" description="Quando um equipamento disparar, ele aparece aqui na hora, sem recarregar." />
           ) : (
-            <ul className="eq-alertas">
-              {pendentes.map((a) => (
-                <li key={a.id} className={`eq-alerta eq-grav-${a.gravidade.toLowerCase()}-borda ${novos.includes(a.id) ? 'eq-novo' : ''}`}>
-                  <div className="eq-alerta-topo">
-                    <span className={`eq-tag eq-grav-${a.gravidade.toLowerCase()}`}>{a.gravidade}</span>
-                    <strong>{ORIGEM[a.origem] ?? a.origem}</strong>
-                    {a.equipamento_codigo && <code>{a.equipamento_codigo}</code>}
-                    <span className="eq-suave">{new Date(a.criado_em).toLocaleString('pt-BR')}</span>
-                  </div>
-                  <div className="eq-alerta-msg">{a.mensagem}</div>
-                  <div className="eq-alerta-rodape">
-                    <Link to={`/pracas/${a.praca_id}`}>{a.praca_nome}</Link>
-                    <div className="eq-acoes">
-                      <button type="button" className="button button-primary" disabled={ocupado === a.id} onClick={() => tratar(a.id, 'RECONHECIDO')}>Reconhecer</button>
-                      <button type="button" className="button button-secondary" disabled={ocupado === a.id} onClick={() => tratar(a.id, 'ENCERRADO')}>Encerrar</button>
-                      <button type="button" className="button button-secondary" disabled={ocupado === a.id} onClick={() => tratar(a.id, 'FALSO_POSITIVO')}>Falso positivo</button>
+            <div className="alert-list">
+              {pendentes!.map((a) => {
+                const Icon = ICONE_ORIGEM[a.origem] ?? Bell;
+                return (
+                  <article key={a.id} className={`alert-item sev-${a.gravidade.toLowerCase()}${novos.includes(a.id) ? ' novo' : ''}`}>
+                    <span className="list-icon"><Icon aria-hidden /></span>
+                    <div>
+                      <div className="row"><GravidadeBadge gravidade={a.gravidade} /><strong className="small">{ORIGEM_ALERTA[a.origem] ?? a.origem}</strong>
+                        {a.equipamento_codigo && <span className="mono muted">{TIPO_EQUIPAMENTO[a.equipamento_tipo ?? ''] ?? ''} {a.equipamento_codigo}</span>}</div>
+                      <div className="alert-msg">{a.mensagem}</div>
+                      <div className="row small muted"><MapPin size={13} /> <Link to={`/pracas/${a.praca_id}`}>{a.praca_nome}</Link> · <span title={dataHora(a.criado_em)}>{relativo(a.criado_em)}</span></div>
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="content-card">
-          <div className="section-heading"><h2>Tratados recentemente</h2></div>
-          {tratados.length === 0 ? (
-            <div className="empty-state"><p className="eq-suave">Nenhum alerta tratado ainda.</p></div>
-          ) : (
-            <div className="table-container">
-              <table className="data-table eq-tabela">
-                <thead><tr><th>Quando</th><th>Origem</th><th>Gravidade</th><th>Mensagem</th><th>Status</th></tr></thead>
-                <tbody>
-                  {tratados.map((t) => (
-                    <tr key={t.id}>
-                      <td>{new Date(t.criado_em).toLocaleString('pt-BR')}</td>
-                      <td>{ORIGEM[t.origem] ?? t.origem}</td>
-                      <td><span className={`eq-tag eq-grav-${t.gravidade.toLowerCase()}`}>{t.gravidade}</span></td>
-                      <td>{t.mensagem}</td>
-                      <td>
-                        {rotulo(t.status)}
-                        {t.status === 'RECONHECIDO' && (
-                          <> · <button type="button" className="eq-link" disabled={ocupado === t.id} onClick={() => tratar(t.id, 'ENCERRADO')}>encerrar</button></>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                    <div className="alert-actions">
+                      <button type="button" className="btn btn-primary btn-sm" disabled={ocupado === a.id} onClick={() => tratar(a.id, 'RECONHECIDO')}><Check /> Reconhecer</button>
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={ocupado === a.id} onClick={() => tratar(a.id, 'ENCERRADO')}>Encerrar</button>
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={ocupado === a.id} onClick={() => tratar(a.id, 'FALSO_POSITIVO')}><CircleX /> Falso positivo</button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
-        </section>
-      </section>
-    </main>
+      </Card>
+
+      <Card title="Tratados recentemente" description="Últimos 20 alertas reconhecidos ou encerrados" body={false}>
+        {tratados.length === 0 ? <Empty title="Nenhum alerta tratado ainda" /> : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Alerta</th><th>Gravidade</th><th>Status</th><th>Quando</th><th /></tr></thead>
+              <tbody>
+                {tratados.map((t) => (
+                  <tr key={t.id}>
+                    <td><div className="cell-title">{t.mensagem}</div><div className="cell-sub">{ORIGEM_ALERTA[t.origem] ?? t.origem}</div></td>
+                    <td><GravidadeBadge gravidade={t.gravidade} /></td>
+                    <td><AlertaBadge status={t.status} /></td>
+                    <td className="nowrap muted" title={dataHora(t.criado_em)}>{relativo(t.criado_em)}</td>
+                    <td>{t.status === 'RECONHECIDO' && <button type="button" className="btn btn-sm btn-secondary" disabled={ocupado === t.id} onClick={() => tratar(t.id, 'ENCERRADO')}>Encerrar</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
   );
 }

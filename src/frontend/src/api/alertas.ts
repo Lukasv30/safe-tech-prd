@@ -21,6 +21,13 @@ export async function listarAlertasPendentes(): Promise<AlertaPendente[]> {
   return data as AlertaPendente[];
 }
 
+/** Quantidade de alertas pendentes (consulta leve, só o total). Usado no contador da barra lateral. */
+export async function contarAlertasPendentes(): Promise<number> {
+  const { count, error } = await supabase.from('vw_alerta_pendente').select('id', { count: 'exact', head: true });
+  if (error) throw error;
+  return count ?? 0;
+}
+
 /** Últimos alertas tratados (para a aba "Histórico"). */
 export async function listarAlertasTratados(limite = 20): Promise<Alerta[]> {
   const { data, error } = await supabase
@@ -40,9 +47,9 @@ export async function reconhecerAlerta(alertaId: string, status: Exclude<StatusA
  * safetech.alerta à publicação supabase_realtime (10_hardening_cp3.sql). Retorne o channel e chame
  * supabase.removeChannel(channel) no cleanup do useEffect.
  */
-export function assinarAlertas(aoMudar: (p: RealtimePostgresChangesPayload<Alerta>) => void): RealtimeChannel {
+export function assinarAlertas(aoMudar: (p: RealtimePostgresChangesPayload<Alerta>) => void, nome = 'alertas-tempo-real'): RealtimeChannel {
   return supabase
-    .channel('alertas-tempo-real')
+    .channel(nome)
     .on<Alerta>('postgres_changes', { event: '*', schema: 'safetech', table: 'alerta' }, aoMudar)
     .subscribe();
 }

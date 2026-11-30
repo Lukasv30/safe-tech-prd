@@ -1,227 +1,119 @@
-
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { minhasOcorrencias } from '../api/ocorrencias';
-import './MinhasOcorrencias.css';
+import { ArrowRight, CircleCheck, ClipboardList, Clock, EyeOff, Paperclip, Plus } from 'lucide-react';
+import { minhasOcorrencias, type MinhaOcorrencia } from '../api/ocorrencias';
+import { listarPracas } from '../api/pracas';
+import { listarAnexos, type Anexo } from '../api/anexos';
+import { Banner, Card, Empty, GravidadeBadge, PageHeader, SkeletonCards, Stat, StatusBadge } from '../components/ui';
+import { dataHora, mensagemErro, relativo } from '../lib/format';
 
-type Ocorrencia = {
-  id: string;
-  protocolo: string;
-  titulo: string;
-  status: string;
-  gravidade: string;
-  ocorrida_em: string;
-};
+type Filtro = 'todas' | 'andamento' | 'concluidas';
+const EM_ANDAMENTO = ['ABERTA', 'EM_ANALISE', 'EM_ATENDIMENTO'];
 
 export function MinhasOcorrencias() {
-  const [ocorrencias, setOcorrencias] = useState<Ocorrencia[]>([]);
-  const [carregando, setCarregando] = useState(true);
+  const [lista, setLista] = useState<MinhaOcorrencia[] | null>(null);
+  const [nomes, setNomes] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>('todas');
+  const [aberta, setAberta] = useState<string | null>(null);
+  const [anexos, setAnexos] = useState<Record<string, Anexo[]>>({});
 
-  useEffect(() => {
-    async function carregar() {
-      try {
-        const dados = await minhasOcorrencias();
-        setOcorrencias(dados as Ocorrencia[]);
-      } catch (error) {
-        setErro(
-          error instanceof Error
-            ? error.message
-            : 'Não foi possível carregar suas ocorrências.'
-        );
-      } finally {
-        setCarregando(false);
-      }
+  const carregar = () =>
+    Promise.all([minhasOcorrencias(), listarPracas()])
+      .then(([o, p]) => { setLista(o); setNomes(Object.fromEntries(p.map((x) => [x.id, x.nome]))); setErro(null); })
+      .catch((e) => setErro(mensagemErro(e)));
+  useEffect(() => { carregar(); }, []);
+
+  const visiveis = useMemo(() => (lista ?? []).filter((o) =>
+    filtro === 'todas' ? true : filtro === 'andamento' ? EM_ANDAMENTO.includes(o.status) : !EM_ANDAMENTO.includes(o.status)), [lista, filtro]);
+
+  async function alternar(id: string) {
+    if (aberta === id) { setAberta(null); return; }
+    setAberta(id);
+    if (!anexos[id]) {
+      try { const a = await listarAnexos(id); setAnexos((m) => ({ ...m, [id]: a })); } catch { setAnexos((m) => ({ ...m, [id]: [] })); }
     }
-
-    carregar();
-  }, []);
-
-  function classeStatus(status: string) {
-    const valor = status.toLowerCase();
-
-    if (valor.includes('conclu') || valor.includes('resolvid')) {
-      return 'occurrence-status status-completed';
-    }
-
-    if (valor.includes('andamento') || valor.includes('analise')) {
-      return 'occurrence-status status-progress';
-    }
-
-    if (valor.includes('cancel')) {
-      return 'occurrence-status status-cancelled';
-    }
-
-    return 'occurrence-status status-pending';
   }
 
-  function classeGravidade(gravidade: string) {
-    const valor = gravidade.toLowerCase();
-
-    if (valor === 'critica') return 'severity-badge severity-critical';
-    if (valor === 'alta') return 'severity-badge severity-high';
-    if (valor === 'media') return 'severity-badge severity-medium';
-    if (valor === 'baixa') return 'severity-badge severity-low';
-
-    return 'severity-badge';
-  }
-
-  function formatarData(data: string) {
-    return new Date(data).toLocaleString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
+  const total = lista?.length ?? 0;
+  const andamento = (lista ?? []).filter((o) => EM_ANDAMENTO.includes(o.status)).length;
+  const resolvidas = (lista ?? []).filter((o) => o.status === 'RESOLVIDA').length;
 
   return (
-    <main className="dashboard">
-      <header className="topbar">
-        <Link to="/pracas" className="brand">
-          <span className="brand-icon">S</span>
-          <span>
-            <strong>SafeTech</strong>
-            <small>Gestão de espaços públicos</small>
-          </span>
-        </Link>
+    <>
+      <PageHeader
+        eyebrow="Minha participação"
+        title="Minhas ocorrências"
+        description="Tudo o que você registrou, inclusive as anônimas. Clique em uma para ver detalhes e anexos."
+        actions={<Link to="/ocorrencias/nova" className="btn btn-primary"><Plus /> Nova ocorrência</Link>}
+      />
+      {erro && <Banner title="Não foi possível carregar suas ocorrências" onRetry={carregar}>{erro}</Banner>}
 
-        <nav className="topbar-actions">
-          <Link to="/pracas" className="button button-secondary">
-            Voltar às praças
-          </Link>
+      <section className="stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+        <Stat label="Registradas" value={lista ? total : '—'} icon={ClipboardList} tom="primary" />
+        <Stat label="Em andamento" value={lista ? andamento : '—'} hint="Aberta, em análise ou em atendimento" icon={Clock} tom="warning" />
+        <Stat label="Resolvidas" value={lista ? resolvidas : '—'} hint={total ? `${Math.round((resolvidas / total) * 100)}% do total` : ' '} icon={CircleCheck} tom="success" />
+      </section>
 
-          <Link to="/ocorrencias/nova" className="button button-primary">
-            + Nova ocorrência
-          </Link>
-        </nav>
-      </header>
-
-      <section className="page-content occurrences-page">
-        <div className="page-heading">
-          <span className="eyebrow">ÁREA DO CIDADÃO</span>
-          <h1>Minhas ocorrências</h1>
-          <p>Acompanhe os registros realizados por você.</p>
-        </div>
-
-        <div className="occurrences-overview">
-          <div className="overview-icon">▤</div>
-
-          <div className="overview-information">
-            <span>Total de registros</span>
-            <strong>{carregando ? '...' : ocorrencias.length}</strong>
-            <small>Ocorrências registradas por sua conta</small>
-          </div>
-
-          <Link to="/ocorrencias/nova" className="overview-action">
-            Registrar nova ocorrência
-            <span>→</span>
-          </Link>
-        </div>
-
-        {erro && (
-          <div className="alert alert-error" role="alert">
-            <strong>Erro ao carregar ocorrências</strong>
-            <p>{erro}</p>
-          </div>
-        )}
-
-        <section className="content-card occurrences-card">
-          <div className="section-heading">
-            <div>
-              <h2>Histórico de registros</h2>
-              <p>Consulte e acompanhe suas solicitações.</p>
+      {!lista && !erro ? <SkeletonCards n={3} altura={64} /> : (
+        <Card body={false}
+          actions={
+            <div className="chips" role="group" aria-label="Filtrar">
+              {([['todas', 'Todas', total], ['andamento', 'Em andamento', andamento], ['concluidas', 'Concluídas', total - andamento]] as const).map(([k, rot, n]) => (
+                <button key={k} type="button" className={`chip${filtro === k ? ' active' : ''}`} onClick={() => setFiltro(k)}>{rot} <small>{n}</small></button>
+              ))}
             </div>
-
-            <span className="results-count">
-              {ocorrencias.length} registro(s)
-            </span>
-          </div>
-
-          {carregando ? (
-            <div className="empty-state">
-              <div className="loading-spinner" />
-              <p>Carregando suas ocorrências...</p>
-            </div>
-          ) : ocorrencias.length === 0 ? (
-            <div className="occurrences-empty">
-              <div className="empty-icon">▤</div>
-              <h3>Nenhuma ocorrência encontrada</h3>
-              <p>
-                Você ainda não registrou nenhuma ocorrência.
-                Quando fizer isso, seus registros aparecerão aqui.
-              </p>
-
-              <Link to="/ocorrencias/nova" className="button button-primary">
-                Registrar ocorrência
-              </Link>
-            </div>
+          }>
+          {visiveis.length === 0 ? (
+            <Empty icon={ClipboardList} title={total ? 'Nada neste filtro' : 'Você ainda não registrou ocorrências'}
+              description={total ? undefined : 'Viu algo errado numa praça? Registre e acompanhe por aqui.'}
+              action={!total && <Link to="/ocorrencias/nova" className="btn btn-primary"><Plus /> Registrar a primeira</Link>} />
           ) : (
-            <div className="table-container">
-              <table className="data-table occurrences-table">
-                <thead>
-                  <tr>
-                    <th>Protocolo</th>
-                    <th>Título</th>
-                    <th>Gravidade</th>
-                    <th>Status</th>
-                    <th>Data</th>
-                    <th>Ação</th>
-                  </tr>
-                </thead>
-
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Ocorrência</th><th>Praça</th><th>Gravidade</th><th>Status</th><th>Registrada</th><th /></tr></thead>
                 <tbody>
-                  {ocorrencias.map((ocorrencia) => (
-                    <tr key={ocorrencia.id}>
-                      <td>
-                        <span className="occurrence-protocol">
-                          {ocorrencia.protocolo}
-                        </span>
-                      </td>
-
-                      <td className="praca-name">
-                        {ocorrencia.titulo}
-                      </td>
-
-                      <td>
-                        <span className={classeGravidade(ocorrencia.gravidade)}>
-                          {ocorrencia.gravidade || 'Não informada'}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span className={classeStatus(ocorrencia.status)}>
-                          {ocorrencia.status.replaceAll('_', ' ')}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span className="occurrence-date">
-                          {formatarData(ocorrencia.ocorrida_em)}
-                        </span>
-                      </td>
-
-                      <td>
-                        <Link
-                          to={`/protocolo?codigo=${encodeURIComponent(ocorrencia.protocolo)}`}
-                          className="table-action"
-                        >
-                          Acompanhar →
-                        </Link>
-                      </td>
-                    </tr>
+                  {visiveis.map((o) => (
+                    <Fragment key={o.id}>
+                      <tr className={aberta === o.id ? 'selected' : ''}>
+                        <td>
+                          <div className="cell-title">{o.titulo}</div>
+                          <div className="cell-sub row" style={{ gap: 6 }}><span className="mono">{o.protocolo}</span>{o.anonima && <span className="row" style={{ gap: 3 }}><EyeOff size={12} /> anônima</span>}</div>
+                        </td>
+                        <td>{nomes[o.praca_id] ?? '—'}</td>
+                        <td><GravidadeBadge gravidade={o.gravidade} /></td>
+                        <td><StatusBadge status={o.status} /></td>
+                        <td className="nowrap muted" title={dataHora(o.criado_em)}>{relativo(o.criado_em)}</td>
+                        <td><button type="button" className="link-button" onClick={() => alternar(o.id)} aria-expanded={aberta === o.id}>{aberta === o.id ? 'Fechar' : 'Detalhes'}</button></td>
+                      </tr>
+                      {aberta === o.id && (
+                        <tr className="row-detail">
+                          <td colSpan={6}>
+                            <p className="text-2" style={{ whiteSpace: 'pre-wrap', maxWidth: 760 }}>{o.descricao}</p>
+                            <div className="subhead mt-16"><Paperclip size={12} /> Anexos</div>
+                            {!anexos[o.id] ? <span className="muted small">Carregando...</span>
+                              : anexos[o.id].length === 0 ? <span className="muted small">Sem anexos.</span>
+                                : (
+                                  <div className="previews" style={{ maxWidth: 520 }}>
+                                    {anexos[o.id].map((a) => (
+                                      <a key={a.id} href={a.url} target="_blank" rel="noreferrer" className="preview">
+                                        {a.tipo === 'IMAGEM' ? <img src={a.url} alt={a.nome_arquivo ?? 'Anexo'} /> : <span style={{ position: 'static', background: 'none', color: 'var(--text)', padding: 12 }}>{a.nome_arquivo ?? 'Arquivo'}</span>}
+                                      </a>
+                                    ))}
+                                  </div>
+                                )}
+                            <div className="actions-row"><Link to={`/protocolo?p=${o.protocolo}`} className="btn btn-sm btn-secondary">Ver linha do tempo <ArrowRight /></Link></div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </section>
-
-        <footer className="page-footer">
-          SafeTech — Segurança e participação cidadã.
-        </footer>
-      </section>
-    </main>
+        </Card>
+      )}
+    </>
   );
 }
