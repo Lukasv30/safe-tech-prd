@@ -1,26 +1,30 @@
-# Protótipo — SafeTech
+# SafeTech — Matriz de Aderência (AV1 × MVP Checkpoint 3)
 
-**Figma Make:** https://www.figma.com/make/ILamNGNr7s2SHJDX4IiLkn/SafeTech-%E2%80%94-Seguran%C3%A7a-em-Pra%C3%A7as-P%C3%BAblicas
+Documento de referência para o critério **Funcionalidade e Aderência** (peso **3,0** no projeto SafeTech — Segurança em Praças Públicas, Recife), consolidando a evolução entre o protótipo navegável da AV1 e o MVP integrado do Checkpoint 3.
 
-## Mapa de telas
+## 1. Contexto e Evolução da AV1 para o Checkpoint 3
 
-Preencher conforme o protótipo, salvando as capturas em [`telas/`](telas/).
+Na AV1, o SafeTech foi concebido como protótipo navegável focado na comunicação de ocorrências (iluminação precária, vandalismo, situações suspeitas, violência e infraestrutura danificada), consulta de informações de praças públicas do Recife, visualização de pontos de atenção e atalhos para serviços oficiais de emergência (Polícia Militar 190, SAMU 192, Corpo de Bombeiros 193 e Defesa Civil 199).
 
-| Tela | Perfil | Entidades envolvidas | Captura |
-|------|--------|----------------------|---------|
-| Login / Cadastro | Todos | usuario | `telas/login.png` |
-| Mapa / Lista de praças | Todos | praca, vw_praca_resumo | `telas/mapa.png` |
-| Detalhe da praça | Todos | praca, equipamento, avaliacao_praca, ocorrencia | `telas/praca.png` |
-| Registrar ocorrência | Cidadão, Agente | ocorrencia, categoria_ocorrencia, anexo_ocorrencia | `telas/nova-ocorrencia.png` |
-| Minhas ocorrências / Protocolo | Cidadão | ocorrencia, historico_ocorrencia | `telas/minhas-ocorrencias.png` |
-| Painel de ocorrências | Agente, Gestor | vw_ocorrencia_aberta, atendimento | `telas/painel-ocorrencias.png` |
-| Alertas em tempo real | Agente, Gestor | alerta, vw_alerta_pendente | `telas/alertas.png` |
-| Rondas | Agente, Gestor | ronda | `telas/rondas.png` |
-| Dashboard do gestor | Gestor, Admin | vw_praca_resumo | `telas/dashboard.png` |
-| Administração (praças, equipamentos, usuários) | Admin | praca, equipamento, usuario | `telas/admin.png` |
+No Checkpoint 3, o projeto evolui para um MVP integrado conectado ao banco de dados, cobrindo fluxos públicos e autenticados para Cidadão, Agente de Campo e Gestor, mantendo a premissa de prevenção, informação e comunicação sem substituir os canais oficiais de emergência.
 
-## Como contribuir
+## 2. Aderência protótipo (AV1) × MVP (Checkpoint 3)
 
-1. Exporte a tela do Figma Make como PNG e salve em `telas/` com o nome indicado acima.
-2. Se a tela usar um campo que não existe no modelo, abra uma issue ou PR ajustando
-   [`docs/modelagem/modelo-logico.md`](../modelagem/modelo-logico.md) e a DDL correspondente.
+| Tela do protótipo | Rota no MVP | Perfil | O que funciona | Fora do MVP | Captura |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Login / Cadastro | `/login`, `/cadastro` | todos | Cadastro cria conta no Auth e perfil em `usuario`; login redireciona por perfil | Login social | `telas/mvp-login.png` |
+| Lista de praças | `/pracas` | público | Cartões com ocorrências abertas, alertas e nota; busca por nome/bairro | Mapa interativo (link para OpenStreetMap no detalhe) | `telas/mvp-pracas.png` |
+| Detalhe da praça | `/pracas/:id` | público | Endereço, horário, indicadores, equipamentos e status, ocorrências abertas, avaliações com estrelas | — | `telas/mvp-praca.png` |
+| Registrar ocorrência | `/ocorrencias/nova` | logado | Praça, categoria, gravidade, anônima, até 3 fotos/vídeos; protocolo gerado | Geolocalização automática | `telas/mvp-nova-ocorrencia.png` |
+| Minhas ocorrências / Protocolo | `/minhas-ocorrencias`, `/protocolo` | cidadão / público | Lista com status e anexos; linha do tempo pelo protocolo sem login | Notificações push | `telas/mvp-protocolo.png` |
+| Painel de ocorrências | `/painel` | equipe | Fila por gravidade, filtros, histórico, assumir, em análise, finalizar, cancelar | Atribuir a outro agente pela tela (RPC existe) | `telas/mvp-painel.png` |
+| Alertas em tempo real | `/alertas` | equipe | Pendentes chegam ao vivo (Realtime); reconhecer, encerrar, falso positivo; histórico | Som/notificação do navegador | `telas/mvp-alertas.png` |
+| Rondas | — | — | — | Toda a tela (tabela `ronda` e RLS existem) | — |
+| Dashboard do gestor | `/dashboard` | gestor/admin | 8 indicadores, série por dia, por categoria/status/gravidade, ranking de praças, alertas pendentes | Exportar relatório | `telas/mvp-dashboard.png` |
+| Administração | — | — | Gestor cria/edita praça via API (RLS); demais via SQL | Toda a tela | — |
+
+## 3. Diretrizes para Capturas de Tela e Comparação Visual
+
+- **Resolução e ambiente:** autenticar em cada perfil na URL publicada na Vercel, mantendo a janela do navegador em torno de **1280 px** de largura.
+- **Arquivos no repositório:** salvar as capturas do MVP em `docs/prototipo/telas/` com os nomes indicados na coluna **Captura** (`mvp-login.png`, `mvp-pracas.png`, `mvp-praca.png`, `mvp-nova-ocorrencia.png`, `mvp-protocolo.png`, `mvp-painel.png`, `mvp-alertas.png` e `mvp-dashboard.png`).
+- **Comparação lado a lado:** sempre que disponível, registrar as capturas equivalentes do protótipo (`telas/figma-<tela>.png`) para evidenciar visualmente a evolução do fluxo.
