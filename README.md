@@ -23,6 +23,7 @@ tempo real.
 | Ana Carolina | [@carolssgalvao-ai](https://github.com/carolssgalvao-ai) | Product Manager |
 | Davi Mendes  | [@davi-vini-01](https://github.com/davi-vini-01) | Desenvolvedor BackEnd |
 | Santhiago Augusto | [@santhiagoagst](https://github.com/santhiagoagst) | Desenvolvedor FrontEnd |
+| Paulo Santana | [@paulosantana110203-commits](https://github.com/paulosantana110203-commits) | Quality Assurance - QA |
 
 Papéis sugeridos pelo edital: Desenvolvedor Front-end, Desenvolvedor Back-end, DBA, QA/Testes e Líder Técnico.
 
